@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Country Tracker (Edge Safe)</title>
+
+<style>
+body {
+  font-family: -apple-system, Segoe UI, Arial;
+  background:#0f0f0f;
+  color:white;
+  margin:0;
+  padding:15px;
+}
+
+.card {
+  background:#1c1c1e;
+  padding:15px;
+  border-radius:12px;
+  margin-bottom:10px;
+}
+
+button, select {
+  padding:10px;
+  border-radius:10px;
+  border:none;
+  margin-top:8px;
+  width:100%;
+}
+
+button { background:#2c2c2e; color:white; cursor:pointer; }
+
+h2 { margin:0; }
+
+.small { font-size:13px; opacity:0.8; }
+</style>
+</head>
+
+<body>
+
+<h2>🌍 Country Tracker (Edge)</h2>
+
+<div class="card">
+  <div>Current session</div>
+  <h2 id="current">—</h2>
+  <div id="timer">Not checked in</div>
+
+  <select id="countrySelect"></select>
+
+  <button onclick="checkIn()">✅ Check-in</button>
+  <button onclick="checkOut()">⛔ Check-out</button>
+</div>
+
+<div class="card">
+  <div>📊 History</div>
+  <div id="history"></div>
+</div>
+
+<div class="card">
+  <div>🏆 Top countries</div>
+  <div id="top"></div>
+</div>
+
+<script>
+
+/* =========================
+   SAFE STORAGE (Edge-proof)
+========================= */
+
+function loadData(){
+  try {
+    const raw = localStorage.getItem("country_tracker_v1");
+    if(!raw) return { visits: [], current: null };
+    return JSON.parse(raw);
+  } catch(e){
+    return { visits: [], current: null };
+  }
+}
+
+let data = loadData();
+
+function save(){
+  try {
+    localStorage.setItem("country_tracker_v1", JSON.stringify(data));
+  } catch(e){
+    console.log("Save failed", e);
+  }
+}
+
+/* =========================
+   COUNTRIES (full base set)
+========================= */
+
+const countries = [
+["AF","Afghanistan"],["AL","Albania"],["DZ","Algeria"],["AR","Argentina"],
+["AU","Australia"],["AT","Austria"],["BE","Belgium"],["BR","Brazil"],
+["CA","Canada"],["CN","China"],["CO","Colombia"],["DK","Denmark"],
+["EG","Egypt"],["FI","Finland"],["FR","France"],["DE","Germany"],
+["GR","Greece"],["IN","India"],["IE","Ireland"],["IT","Italy"],
+["JP","Japan"],["MX","Mexico"],["NL","Netherlands"],["NO","Norway"],
+["PL","Poland"],["PT","Portugal"],["RU","Russia"],["ES","Spain"],
+["SE","Sweden"],["CH","Switzerland"],["TR","Turkey"],["GB","United Kingdom"],
+["US","United States"],["ZA","South Africa"],["NZ","New Zealand"],
+["KR","South Korea"],["TH","Thailand"],["VN","Vietnam"],["ID","Indonesia"]
+];
+
+/* populate dropdown */
+function loadCountries(){
+  const sel = document.getElementById("countrySelect");
+
+  countries.forEach(c=>{
+    const opt = document.createElement("option");
+    opt.value = c[0];
+    opt.textContent = `${c[0]} - ${c[1]}`;
+    sel.appendChild(opt);
+  });
+}
+
+/* =========================
+   FLAG
+========================= */
+
+function flag(code){
+  return code.toUpperCase()
+    .replace(/./g, c => String.fromCodePoint(127397 + c.charCodeAt()));
+}
+
+/* =========================
+   CHECK IN / OUT (EDGE SAFE)
+========================= */
+
+function checkIn(){
+  const country = document.getElementById("countrySelect").value;
+
+  if(data.current){
+    checkOut();
+  }
+
+  data.current = {
+    country,
+    start: Date.now()
+  };
+
+  save();
+  render();
+}
+
+function checkOut(){
+  if(!data.current) return;
+
+  data.visits.push({
+    country: data.current.country,
+    start: data.current.start,
+    end: Date.now()
+  });
+
+  data.current = null;
+  save();
+  render();
+}
+
+/* =========================
+   TIME FORMAT
+========================= */
+
+function format(ms){
+  const s = Math.floor(ms/1000);
+  const m = Math.floor(s/60);
+  const h = Math.floor(m/60);
+  const d = Math.floor(h/24);
+
+  return `${d}d ${h%24}h ${m%60}m ${s%60}s`;
+}
+
+/* =========================
+   RENDER CURRENT (NO RESET POSSIBLE)
+========================= */
+
+function renderCurrent(){
+  if(!data.current){
+    document.getElementById("current").innerText = "—";
+    document.getElementById("timer").innerText = "Not checked in";
+    return;
+  }
+
+  const diff = Date.now() - data.current.start;
+
+  document.getElementById("current").innerText =
+    `${flag(data.current.country)} ${data.current.country}`;
+
+  document.getElementById("timer").innerText = format(diff);
+}
+
+/* =========================
+   HISTORY
+========================= */
+
+function renderHistory(){
+  document.getElementById("history").innerHTML =
+    data.visits.slice().reverse().map(v =>
+      `<div class="small">
+        ${flag(v.country)} ${v.country} — ${format(v.end - v.start)}
+      </div>`
+    ).join("") || "<div class='small'>No data yet</div>";
+}
+
+/* =========================
+   TOP LIST
+========================= */
+
+function renderTop(){
+  const map = {};
+
+  data.visits.forEach(v=>{
+    const t = v.end - v.start;
+    map[v.country] = (map[v.country] || 0) + t;
+  });
+
+  const sorted = Object.entries(map)
+    .sort((a,b)=>b[1]-a[1])
+    .slice(0,5);
+
+  document.getElementById("top").innerHTML =
+    sorted.map(x =>
+      `<div class="small">${flag(x[0])} ${x[0]} — ${format(x[1])}</div>`
+    ).join("") || "<div class='small'>No data</div>";
+}
+
+/* =========================
+   MAIN LOOP (SAFE FOR EDGE)
+========================= */
+
+function render(){
+  renderCurrent();
+  renderHistory();
+  renderTop();
+}
+
+/* init */
+loadCountries();
+
+/* restore state safely */
+data = loadData();
+
+/* render once immediately */
+render();
+
+/* UI loop only */
+setInterval(render, 1000);
+
+</script>
+
+</body>
+</html>
