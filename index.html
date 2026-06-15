@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Country Tracker (Edge Safe)</title>
+<title>Country Tracker</title>
 
 <style>
 body {
@@ -13,6 +13,8 @@ body {
   margin:0;
   padding:15px;
 }
+
+h2 { margin-top:0; }
 
 .card {
   background:#1c1c1e;
@@ -29,17 +31,29 @@ button, select {
   width:100%;
 }
 
-button { background:#2c2c2e; color:white; cursor:pointer; }
+button {
+  background:#2c2c2e;
+  color:white;
+  cursor:pointer;
+}
 
-h2 { margin:0; }
+.small {
+  font-size:13px;
+  opacity:0.85;
+}
 
-.small { font-size:13px; opacity:0.8; }
+.row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+}
 </style>
 </head>
 
 <body>
 
-<h2>🌍 Country Tracker (Edge)</h2>
+<h2>🌍 Country Tracker</h2>
 
 <div class="card">
   <div>Current session</div>
@@ -53,26 +67,33 @@ h2 { margin:0; }
 </div>
 
 <div class="card">
-  <div>📊 History</div>
+  <div>📊 All countries (sorted by time)</div>
+  <div id="list"></div>
+</div>
+
+<div class="card">
+  <div>📅 Sessions</div>
   <div id="history"></div>
 </div>
 
 <div class="card">
-  <div>🏆 Top countries</div>
-  <div id="top"></div>
+  <button onclick="clearAll()">🗑 Clear all data</button>
 </div>
 
 <script>
 
 /* =========================
-   SAFE STORAGE (Edge-proof)
+   STORAGE (CROSS BROWSER)
 ========================= */
+
+const KEY = "country_tracker_v1";
 
 function loadData(){
   try {
-    const raw = localStorage.getItem("country_tracker_v1");
-    if(!raw) return { visits: [], current: null };
-    return JSON.parse(raw);
+    return JSON.parse(localStorage.getItem(KEY)) || {
+      visits: [],
+      current: null
+    };
   } catch(e){
     return { visits: [], current: null };
   }
@@ -81,61 +102,75 @@ function loadData(){
 let data = loadData();
 
 function save(){
-  try {
-    localStorage.setItem("country_tracker_v1", JSON.stringify(data));
-  } catch(e){
-    console.log("Save failed", e);
-  }
+  localStorage.setItem(KEY, JSON.stringify(data));
 }
 
 /* =========================
-   COUNTRIES (full base set)
+   COUNTRIES
 ========================= */
 
 const countries = [
-["AF","Afghanistan"],["AL","Albania"],["DZ","Algeria"],["AR","Argentina"],
-["AU","Australia"],["AT","Austria"],["BE","Belgium"],["BR","Brazil"],
-["CA","Canada"],["CN","China"],["CO","Colombia"],["DK","Denmark"],
-["EG","Egypt"],["FI","Finland"],["FR","France"],["DE","Germany"],
-["GR","Greece"],["IN","India"],["IE","Ireland"],["IT","Italy"],
-["JP","Japan"],["MX","Mexico"],["NL","Netherlands"],["NO","Norway"],
-["PL","Poland"],["PT","Portugal"],["RU","Russia"],["ES","Spain"],
-["SE","Sweden"],["CH","Switzerland"],["TR","Turkey"],["GB","United Kingdom"],
-["US","United States"],["ZA","South Africa"],["NZ","New Zealand"],
-["KR","South Korea"],["TH","Thailand"],["VN","Vietnam"],["ID","Indonesia"]
+"Afghanistan","Åland","Albania","Algeria","Andorra","Angola",
+"Antigua & Deps","Argentina","Armenia","Australia","Austria","Azerbaijan",
+"Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium",
+"Belize","Benin","Bhutan","Bolivia","Bosnia Herzegovina","Botswana",
+"Brazil","Brunei","Bulgaria","Burkina","Burundi","Cambodia",
+"Cameroon","Canada","Cape Verde","Central African Rep","Chad",
+"Chile","China","Colombia","Comoros","Congo","Congo {Democratic Rep}",
+"Costa Rica","Croatia","Cuba","Cyprus","Czech Republic","Denmark",
+"Djibouti","Dominica","Dominican Republic","East Timor","Ecuador",
+"Egypt","El Salvador","Equatorial Guinea","Eritrea","Estonia",
+"Ethiopia","Faroe Islands","Fiji","Finland","France","Gabon",
+"Gambia","Georgia","Germany","Ghana","Greece","Grenada",
+"Guatemala","Guinea","Guinea-Bissau","Guyana","Haiti","Honduras",
+"Hungary","Iceland","India","Indonesia","Iran","Iraq",
+"Ireland {Republic}","Israel","Italy","Ivory Coast","Jamaica",
+"Japan","Jordan","Kazakhstan","Kenya","Kiribati","Korea North",
+"Korea South","Kosovo","Kuwait","Kyrgyzstan","Laos","Latvia",
+"Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania",
+"Luxembourg","Macedonia","Madagascar","Malawi","Malaysia","Maldives",
+"Mali","Malta","Marshall Islands","Mauritania","Mauritius","Mexico",
+"Micronesia","Moldova","Monaco","Mongolia","Montenegro","Morocco",
+"Mozambique","Myanmar, {Burma}","Namibia","Nauru","Nepal",
+"Netherlands","New Zealand","Nicaragua","Niger","Nigeria","Norway",
+"Oman","Pakistan","Palau","Panama","Papua New Guinea","Paraguay",
+"Peru","Philippines","Poland","Portugal","Qatar","Romania",
+"Russian Federation","Rwanda","St Kitts & Nevis","St Lucia",
+"Saint Vincent & the Grenadines","Samoa","San Marino",
+"Sao Tome & Principe","Saudi Arabia","Senegal","Serbia",
+"Seychelles","Sierra Leone","Singapore","Slovakia","Slovenia",
+"Solomon Islands","Somalia","South Africa","South Sudan","Spain",
+"Sri Lanka","Sudan","Suriname","Swaziland","Sweden","Switzerland",
+"Syria","Taiwan","Tajikistan","Tanzania","Thailand","Togo","Tonga",
+"Trinidad & Tobago","Tunisia","Turkey","Turkmenistan","Tuvalu",
+"Uganda","Ukraine","United Arab Emirates","United Kingdom",
+"United States","Uruguay","Uzbekistan","Vanuatu","Vatican City",
+"Venezuela","Vietnam","Yemen","Zambia","Zimbabwe"
 ];
 
-/* populate dropdown */
+/* =========================
+   INIT DROPDOWN
+========================= */
+
 function loadCountries(){
   const sel = document.getElementById("countrySelect");
 
   countries.forEach(c=>{
     const opt = document.createElement("option");
-    opt.value = c[0];
-    opt.textContent = `${c[0]} - ${c[1]}`;
+    opt.value = c;
+    opt.textContent = c;
     sel.appendChild(opt);
   });
 }
 
 /* =========================
-   FLAG
-========================= */
-
-function flag(code){
-  return code.toUpperCase()
-    .replace(/./g, c => String.fromCodePoint(127397 + c.charCodeAt()));
-}
-
-/* =========================
-   CHECK IN / OUT (EDGE SAFE)
+   CHECK IN / OUT
 ========================= */
 
 function checkIn(){
   const country = document.getElementById("countrySelect").value;
 
-  if(data.current){
-    checkOut();
-  }
+  if(data.current) checkOut();
 
   data.current = {
     country,
@@ -156,8 +191,32 @@ function checkOut(){
   });
 
   data.current = null;
+
   save();
   render();
+}
+
+/* =========================
+   DELETE SINGLE ENTRY
+========================= */
+
+function deleteVisit(index){
+  data.visits.splice(index,1);
+  save();
+  render();
+}
+
+/* =========================
+   CLEAR ALL
+========================= */
+
+function clearAll(){
+  if(confirm("Delete all data?")){
+    data.visits = [];
+    data.current = null;
+    save();
+    render();
+  }
 }
 
 /* =========================
@@ -174,7 +233,7 @@ function format(ms){
 }
 
 /* =========================
-   RENDER CURRENT (NO RESET POSSIBLE)
+   CURRENT TIMER (NO RESET)
 ========================= */
 
 function renderCurrent(){
@@ -187,29 +246,17 @@ function renderCurrent(){
   const diff = Date.now() - data.current.start;
 
   document.getElementById("current").innerText =
-    `${flag(data.current.country)} ${data.current.country}`;
+    data.current.country;
 
-  document.getElementById("timer").innerText = format(diff);
+  document.getElementById("timer").innerText =
+    format(diff);
 }
 
 /* =========================
-   HISTORY
+   SORTED LIST (ALL COUNTRIES)
 ========================= */
 
-function renderHistory(){
-  document.getElementById("history").innerHTML =
-    data.visits.slice().reverse().map(v =>
-      `<div class="small">
-        ${flag(v.country)} ${v.country} — ${format(v.end - v.start)}
-      </div>`
-    ).join("") || "<div class='small'>No data yet</div>";
-}
-
-/* =========================
-   TOP LIST
-========================= */
-
-function renderTop(){
+function renderList(){
   const map = {};
 
   data.visits.forEach(v=>{
@@ -218,35 +265,48 @@ function renderTop(){
   });
 
   const sorted = Object.entries(map)
-    .sort((a,b)=>b[1]-a[1])
-    .slice(0,5);
+    .sort((a,b)=>b[1]-a[1]);
 
-  document.getElementById("top").innerHTML =
-    sorted.map(x =>
-      `<div class="small">${flag(x[0])} ${x[0]} — ${format(x[1])}</div>`
-    ).join("") || "<div class='small'>No data</div>";
+  document.getElementById("list").innerHTML =
+    sorted.map(x=>`
+      <div class="small row">
+        <span>${x[0]}</span>
+        <span>${format(x[1])}</span>
+      </div>
+    `).join("") || "<div class='small'>No data</div>";
 }
 
 /* =========================
-   MAIN LOOP (SAFE FOR EDGE)
+   HISTORY WITH DELETE BUTTON
+========================= */
+
+function renderHistory(){
+  document.getElementById("history").innerHTML =
+    data.visits.slice().reverse().map((v,i)=>`
+      <div class="small row">
+        <span>${v.country} — ${format(v.end - v.start)}</span>
+        <button onclick="deleteVisit(${data.visits.length-1-i})">🗑</button>
+      </div>
+    `).join("") || "<div class='small'>No data</div>";
+}
+
+/* =========================
+   MAIN RENDER
 ========================= */
 
 function render(){
   renderCurrent();
+  renderList();
   renderHistory();
-  renderTop();
 }
 
-/* init */
+/* INIT */
+
 loadCountries();
-
-/* restore state safely */
 data = loadData();
-
-/* render once immediately */
 render();
 
-/* UI loop only */
+/* live update */
 setInterval(render, 1000);
 
 </script>
