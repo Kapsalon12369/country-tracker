@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Country Tracker</title>
 
+<!-- Chart.js for graph -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <style>
 body {
   font-family: -apple-system, Segoe UI, Arial;
@@ -67,12 +70,27 @@ button {
 </div>
 
 <div class="card">
-  <div>📊 All countries (sorted by time)</div>
+  <div>📊 Sorted countries (all time)</div>
   <div id="list"></div>
 </div>
 
 <div class="card">
-  <div>📅 Sessions</div>
+  <div>📈 Graph (hours per country)</div>
+  <canvas id="chart"></canvas>
+</div>
+
+<div class="card">
+  <div>📅 Calendar (last sessions)</div>
+  <div id="calendar"></div>
+</div>
+
+<div class="card">
+  <div>🌍 Heatmap style overview</div>
+  <div id="heatmap"></div>
+</div>
+
+<div class="card">
+  <div>📋 Sessions</div>
   <div id="history"></div>
 </div>
 
@@ -83,7 +101,7 @@ button {
 <script>
 
 /* =========================
-   STORAGE (CROSS BROWSER)
+   STORAGE
 ========================= */
 
 const KEY = "country_tracker_v1";
@@ -197,18 +215,14 @@ function checkOut(){
 }
 
 /* =========================
-   DELETE SINGLE ENTRY
+   DELETE / CLEAR
 ========================= */
 
-function deleteVisit(index){
-  data.visits.splice(index,1);
+function deleteVisit(i){
+  data.visits.splice(i,1);
   save();
   render();
 }
-
-/* =========================
-   CLEAR ALL
-========================= */
 
 function clearAll(){
   if(confirm("Delete all data?")){
@@ -233,7 +247,7 @@ function format(ms){
 }
 
 /* =========================
-   CURRENT TIMER (NO RESET)
+   CURRENT TIMER
 ========================= */
 
 function renderCurrent(){
@@ -253,7 +267,7 @@ function renderCurrent(){
 }
 
 /* =========================
-   SORTED LIST (ALL COUNTRIES)
+   SORTED LIST
 ========================= */
 
 function renderList(){
@@ -277,7 +291,83 @@ function renderList(){
 }
 
 /* =========================
-   HISTORY WITH DELETE BUTTON
+   CHART
+========================= */
+
+let chart;
+
+function renderChart(){
+  const map = {};
+
+  data.visits.forEach(v=>{
+    const t = (v.end - v.start) / 3600000;
+    map[v.country] = (map[v.country] || 0) + t;
+  });
+
+  const sorted = Object.entries(map)
+    .sort((a,b)=>b[1]-a[1]);
+
+  const labels = sorted.map(x=>x[0]);
+  const values = sorted.map(x=>x[1]);
+
+  if(chart) chart.destroy();
+
+  chart = new Chart(document.getElementById("chart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Hours spent",
+        data: values
+      }]
+    }
+  });
+}
+
+/* =========================
+   CALENDAR
+========================= */
+
+function renderCalendar(){
+  document.getElementById("calendar").innerHTML =
+    data.visits.slice(-10).map(v=>{
+      const d = new Date(v.start).toISOString().split("T")[0];
+      return `<div class="small">${d} → ${v.country}</div>`;
+    }).join("") || "<div class='small'>No data</div>";
+}
+
+/* =========================
+   HEATMAP STYLE LIST
+========================= */
+
+function renderHeatmap(){
+  const map = {};
+
+  data.visits.forEach(v=>{
+    const t = v.end - v.start;
+    map[v.country] = (map[v.country] || 0) + t;
+  });
+
+  const sorted = Object.entries(map)
+    .sort((a,b)=>b[1]-a[1]);
+
+  document.getElementById("heatmap").innerHTML =
+    sorted.map(x=>{
+      const intensity = Math.min(1, x[1] / (1000*60*60*24*10));
+
+      return `
+        <div class="small">
+          ${x[0]}
+          <div style="width:100%;height:6px;background:#333;border-radius:4px;">
+            <div style="width:${intensity*100}%;height:6px;background:#4caf50;border-radius:4px;"></div>
+          </div>
+        </div>
+      `;
+    }).join("") || "<div class='small'>No data</div>";
+}
+
+/* =========================
+   HISTORY
 ========================= */
 
 function renderHistory(){
@@ -291,12 +381,15 @@ function renderHistory(){
 }
 
 /* =========================
-   MAIN RENDER
+   MAIN
 ========================= */
 
 function render(){
   renderCurrent();
   renderList();
+  renderChart();
+  renderCalendar();
+  renderHeatmap();
   renderHistory();
 }
 
@@ -306,7 +399,6 @@ loadCountries();
 data = loadData();
 render();
 
-/* live update */
 setInterval(render, 1000);
 
 </script>
